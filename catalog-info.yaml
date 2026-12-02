@@ -1,0 +1,27 @@
+apiVersion: lab/v1
+kind: System
+metadata:
+  name: deployment-control
+  owner: team-catalog
+  description: Catálogo de productos (catalog-api) con su interfaz web
+spec:
+  lifecycle: healthy
+  components:
+    - name: catalog-api
+      type: springboot
+      path: backend
+      port: 8080
+      database: true
+      provides: [catalog-api]
+      consumes: []
+      publishes: []
+      schedule: null
+    - name: deployment-control-ui
+      type: angular
+      path: frontend
+      port: 8080
+      database: false
+      provides: []
+      consumes: [catalog-api]
+      publishes: []
+      schedule: null

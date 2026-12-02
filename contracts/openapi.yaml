@@ -1,0 +1,427 @@
+openapi: 3.1.0
+info:
+  title: catalog-api
+  version: 0.0.1
+  description: |
+    API del catálogo de productos (backend de deployment-control) con autenticación JWT.
+
+    Todas las respuestas, de éxito o de error, usan el envoltorio `ApiResponse`:
+    `{"success": boolean, "message": string, "data": ...}`.
+    En los errores `success` es `false` y `data` es `null`.
+
+    Lectura pública: `GET /api/products/` y `GET /api/products/{id}` no requieren JWT.
+    Las escrituras (POST, PUT, DELETE) requieren `Authorization: Bearer <token>`.
+servers:
+  - url: http://localhost:8080
+    description: Ejecución local
+tags:
+  - name: Auth
+    description: Registro e inicio de sesión
+  - name: Products
+    description: Catálogo de productos
+
+paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Registrar usuario
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Usuario registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseString'
+              example:
+                success: true
+                message: User registered successfully
+                data: 'User: ana'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: El nombre de usuario o el correo ya existen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                success: false
+                message: 'Username already exists: ana'
+                data: null
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Iniciar sesión (devuelve un JWT)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAuth'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Credenciales inválidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                success: false
+                message: Invalid username or password
+                data: null
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/products/:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      summary: Listar productos (público)
+      security: []
+      responses:
+        '200':
+          description: Lista de productos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProductList'
+              example:
+                success: true
+                message: Products retrieved successfully
+                data:
+                  - id: 1
+                    name: Teclado
+                    description: Mecánico
+                    price: 10.5
+                    stock: 3
+                    createdAt: '2026-11-19T10:00:00'
+                    updatedAt: '2026-11-19T10:00:00'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Products]
+      operationId: createProduct
+      summary: Crear producto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+      responses:
+        '201':
+          description: Producto creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProduct'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del producto
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [Products]
+      operationId: getProduct
+      summary: Obtener un producto (público)
+      security: []
+      responses:
+        '200':
+          description: Producto encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProduct'
+              example:
+                success: true
+                message: Product retrieved successfully
+                data:
+                  id: 1
+                  name: Teclado
+                  description: Mecánico
+                  price: 10.5
+                  stock: 3
+                  createdAt: '2026-11-19T10:00:00'
+                  updatedAt: '2026-11-19T10:00:00'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Actualizar un producto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductRequest'
+      responses:
+        '200':
+          description: Producto actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProduct'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Products]
+      operationId: deleteProduct
+      summary: Eliminar un producto
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Producto eliminado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseVoid'
+              example:
+                success: true
+                message: Product deleted successfully
+                data: null
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    ValidationError:
+      description: Datos inválidos. `message` concatena los mensajes de cada campo, separados por coma.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: Name is required, Price cannot be negative
+            data: null
+    NotFound:
+      description: El producto no existe
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: 'Product not found with id: 42'
+            data: null
+    Forbidden:
+      description: |
+        Falta el JWT o no es válido. Spring Security responde 403 sin cuerpo
+        (la API no emite 401 en este caso).
+    InternalError:
+      description: Error inesperado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: An unexpected error occurred
+            data: null
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [username, email, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+    ProductRequest:
+      type: object
+      required: [name, price, stock]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: [string, 'null']
+        price:
+          type: number
+          format: double
+          minimum: 0
+        stock:
+          type: integer
+          format: int32
+          minimum: 0
+    AuthResponse:
+      type: object
+      required: [token, username, email, role]
+      properties:
+        token:
+          type: string
+          description: JWT que se envía como `Authorization Bearer`
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          examples: [ROLE_USER]
+    ProductResponse:
+      type: object
+      required: [id, name, price, stock, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: [string, 'null']
+        price:
+          type: number
+          format: double
+        stock:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          description: Fecha y hora local en ISO-8601, sin zona horaria y con fracciones de segundo opcionales.
+          examples: ['2026-11-19T10:00:00']
+        updatedAt:
+          type: string
+          description: Fecha y hora local en ISO-8601, sin zona horaria y con fracciones de segundo opcionales.
+          examples: ['2026-11-19T10:00:00']
+
+    ApiResponseAuth:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AuthResponse'
+    ApiResponseProduct:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ProductResponse'
+    ApiResponseProductList:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductResponse'
+    ApiResponseString:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: string
+    ApiResponseVoid:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: 'null'
+    ApiError:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: false
+        message:
+          type: string
+        data:
+          type: 'null'
