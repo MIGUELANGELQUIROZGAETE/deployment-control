@@ -13,6 +13,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -27,10 +29,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Integración completa contra un PostgreSQL real: Flyway crea el esquema, Hibernate lo valida
  * (ddl-auto=validate) y se recorre el CRUD con autenticación JWT.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.bootstrap-admin.password=" + CatalogApiIntegrationTest.ADMIN_PASSWORD)
 @AutoConfigureMockMvc
 @Testcontainers
 class CatalogApiIntegrationTest {
+
+    // Contraseña descartable del admin de prueba (el contenedor desaparece al terminar).
+    static final String ADMIN_PASSWORD = "clave-solo-de-pruebas";
 
     @Container
     @ServiceConnection
@@ -61,6 +66,39 @@ class CatalogApiIntegrationTest {
         mockMvc.perform(get("/actuator/prometheus"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("jvm_memory_used_bytes")));
+    }
+
+    @Test
+    void areaAdminSoloParaAdminYElRolSePersisteEnLaBase() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"beto\",\"email\":\"beto@example.com\",\"password\":\"secreto123\"}"))
+                .andExpect(status().isOk());
+        String userBearer = bearerFor("beto", "secreto123");
+        String adminBearer = bearerFor("admin", ADMIN_PASSWORD);
+
+        mockMvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/users").header("Authorization", userBearer))
+                .andExpect(status().isForbidden());
+
+        String users = mockMvc.perform(get("/api/admin/users").header("Authorization", adminBearer))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Number betoId = JsonPath.<List<Number>>read(users, "$.data[?(@.username == 'beto')].id").get(0);
+        mockMvc.perform(post("/api/admin/users/" + betoId + "/promote").header("Authorization", adminBearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("ROLE_ADMIN"));
+
+        // El rol se lee de la base en cada petición: el mismo JWT de beto ya entra al área admin.
+        mockMvc.perform(get("/api/admin/users").header("Authorization", userBearer))
+                .andExpect(status().isOk());
+    }
+
+    private String bearerFor(String username, String password) throws Exception {
+        String body = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.<String>read(body, "$.data.token");
     }
 
     @Test

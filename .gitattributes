@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+# Binarios: git no debe tocarlos ni normalizar sus saltos de línea.
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.woff binary
+*.woff2 binary

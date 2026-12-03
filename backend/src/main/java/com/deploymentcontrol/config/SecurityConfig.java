@@ -1,5 +1,6 @@
 package com.deploymentcontrol.config;
 
+import com.deploymentcontrol.security.ApiSecurityErrorHandler;
 import com.deploymentcontrol.security.JwtAuthenticationFilter;
 import com.deploymentcontrol.security.UserDetailsServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsServiceImpl userDetailsService;
+    private final ApiSecurityErrorHandler securityErrorHandler = new ApiSecurityErrorHandler();
 
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
@@ -44,11 +46,16 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            // Sin esto Spring responde 403 también a quien no se autenticó; 401 es lo correcto en una API con JWT.
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint(securityErrorHandler)
+                .accessDeniedHandler(securityErrorHandler))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/products/", "/api/products/{id}").permitAll()
                 .requestMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider())

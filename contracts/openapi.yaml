@@ -11,6 +11,9 @@ info:
 
     Lectura pública: `GET /api/products/` y `GET /api/products/{id}` no requieren JWT.
     Las escrituras (POST, PUT, DELETE) requieren `Authorization: Bearer <token>`.
+
+    Área de administración: `/api/admin/**` requiere además el rol `ADMIN`. Sin JWT responde 401 y con un JWT
+    de rol `USER` responde 403.
 servers:
   - url: http://localhost:8080
     description: Ejecución local
@@ -19,6 +22,8 @@ tags:
     description: Registro e inicio de sesión
   - name: Products
     description: Catálogo de productos
+  - name: Admin
+    description: Administración de usuarios (solo rol ADMIN)
 
 paths:
   /api/auth/register:
@@ -140,8 +145,8 @@ paths:
                 $ref: '#/components/schemas/ApiResponseProduct'
         '400':
           $ref: '#/components/responses/ValidationError'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -202,8 +207,8 @@ paths:
                 $ref: '#/components/schemas/ApiResponseProduct'
         '400':
           $ref: '#/components/responses/ValidationError'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '500':
@@ -225,10 +230,84 @@ paths:
                 success: true
                 message: Product deleted successfully
                 data: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      operationId: listUsers
+      summary: Listar usuarios (solo ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de usuarios, sin contraseña ni correo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseUserList'
+              example:
+                success: true
+                message: Users retrieved successfully
+                data:
+                  - id: 1
+                    username: ana
+                    role: ROLE_USER
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/users/{id}/promote:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del usuario
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags: [Admin]
+      operationId: promoteUser
+      summary: Subir un usuario al rol ADMIN (solo ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuario con el rol ADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseUser'
+              example:
+                success: true
+                message: User promoted to ADMIN
+                data:
+                  id: 1
+                  username: ana
+                  role: ROLE_ADMIN
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          $ref: '#/components/responses/NotFound'
+          description: El usuario no existe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                success: false
+                message: 'User not found with id: 42'
+                data: null
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -260,10 +339,26 @@ components:
             success: false
             message: 'Product not found with id: 42'
             data: null
+    Unauthorized:
+      description: Falta el JWT o no es válido.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: Authentication is required. Log in and try again.
+            data: null
     Forbidden:
-      description: |
-        Falta el JWT o no es válido. Spring Security responde 403 sin cuerpo
-        (la API no emite 401 en este caso).
+      description: El usuario está autenticado, pero su rol no alcanza (se requiere `ADMIN`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: You do not have permission to perform this action.
+            data: null
     InternalError:
       description: Error inesperado
       content:
@@ -331,6 +426,18 @@ components:
         role:
           type: string
           examples: [ROLE_USER]
+    UserResponse:
+      type: object
+      required: [id, username, role]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        role:
+          type: string
+          enum: [ROLE_USER, ROLE_ADMIN]
     ProductResponse:
       type: object
       required: [id, name, price, stock, createdAt, updatedAt]
@@ -392,6 +499,30 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductResponse'
+    ApiResponseUser:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/UserResponse'
+    ApiResponseUserList:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          type: boolean
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserResponse'
     ApiResponseString:
       type: object
       required: [success, message, data]

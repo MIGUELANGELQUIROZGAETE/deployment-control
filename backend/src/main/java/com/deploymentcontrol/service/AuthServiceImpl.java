@@ -52,7 +52,7 @@ public class AuthServiceImpl implements AuthService {
                 .username(request.getUsername())
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role("ROLE_USER")
+                .role(User.ROLE_USER)
                 .build();
         userRepository.save(user);
         return ApiResponse.success("User registered successfully", "User: " + user.getUsername());

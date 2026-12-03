@@ -1,0 +1,9 @@
+#!/bin/sh
+# Barrera local de secretos: se activa con `git config core.hooksPath .githooks`.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks no está instalado: no se puede verificar que el commit no lleve secretos." >&2
+  echo "Instálalo desde https://github.com/gitleaks/gitleaks y vuelve a intentar el commit." >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact
