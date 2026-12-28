@@ -9,9 +9,8 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package \
  && mv /build/extracted/*.jar /build/extracted/app.jar
 
 # --- Runtime: JRE alpine, usuario no-root (uid 10001) ---
-FROM eclipse-temurin:25-jre-alpine
-RUN apk upgrade --no-cache \
- && addgroup -g 10001 app && adduser -D -u 10001 -G app app
+FROM eclipse-temurin:25_36-jre-alpine-3.22
+RUN addgroup -g 10001 app && adduser -D -u 10001 -G app app
 WORKDIR /app
 COPY --from=build --chown=10001:10001 /build/extracted/ ./
 USER 10001:10001
