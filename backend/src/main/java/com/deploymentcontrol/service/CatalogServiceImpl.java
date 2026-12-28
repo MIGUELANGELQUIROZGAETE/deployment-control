@@ -7,19 +7,18 @@ import com.deploymentcontrol.mapper.ProductMapper;
 import com.deploymentcontrol.repository.ProductRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-@Service
 @RequiredArgsConstructor
-public class CatalogServiceImpl {
+public class CatalogServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
 
+    @Override
     @Transactional
     public ProductResponse create(ProductRequest request) {
         Product product = productMapper.toEntity(request);
@@ -27,6 +26,7 @@ public class CatalogServiceImpl {
         return productMapper.toResponse(saved);
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<ProductResponse> findAll() {
         return productRepository.findAll()
@@ -35,6 +35,7 @@ public class CatalogServiceImpl {
                 .collect(Collectors.toList());
     }
 
+    @Override
     @Transactional(readOnly = true)
     public ProductResponse findById(Long id) {
         Product product = productRepository.findById(id)
@@ -42,6 +43,7 @@ public class CatalogServiceImpl {
         return productMapper.toResponse(product);
     }
 
+    @Override
     @Transactional
     public ProductResponse update(Long id, ProductRequest request) {
         Product product = productRepository.findById(id)
@@ -51,6 +53,7 @@ public class CatalogServiceImpl {
         return productMapper.toResponse(updated);
     }
 
+    @Override
     @Transactional
     public void delete(Long id) {
         if (!productRepository.existsById(id)) {
