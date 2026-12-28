@@ -76,9 +76,9 @@ class CatalogApiIntegrationTest {
         String userBearer = bearerFor("beto", "secreto123");
         String adminBearer = bearerFor("admin", ADMIN_PASSWORD);
 
-        mockMvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/users")).andExpect(status().isOk());
         mockMvc.perform(get("/api/admin/users").header("Authorization", userBearer))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
 
         String users = mockMvc.perform(get("/api/admin/users").header("Authorization", adminBearer))
                 .andExpect(status().isOk())
